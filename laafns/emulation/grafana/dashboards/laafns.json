@@ -1,0 +1,129 @@
+{
+ "title": "LAA-FNS fog emulation",
+ "uid": "laafns",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "refresh": "10s",
+ "panels": [
+  {
+   "id": 1,
+   "title": "Mean latency per policy (ms)",
+   "type": "bargauge",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"latency\") |> group(columns:[\"policy\"]) |> mean()"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "title": "p95 latency per policy (ms)",
+   "type": "bargauge",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"latency\") |> group(columns:[\"policy\"]) |> quantile(q:0.95)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "title": "Suspected imbalances (alerts raised)",
+   "type": "stat",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"alert\" and r.status==\"suspected\") |> group(columns:[\"policy\"]) |> count()"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Inspection outcome: confirmed theft vs false alarm",
+   "type": "piechart",
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"inspection\" and r._field==\"count\") |> group(columns:[\"result\"]) |> sum()"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Requests served per fog node",
+   "type": "barchart",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 24,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"latency\") |> group(columns:[\"policy\",\"node\"]) |> count()"
+    }
+   ]
+  }
+ ]
+}

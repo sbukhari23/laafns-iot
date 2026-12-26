@@ -1,0 +1,54 @@
+# Small-scale emulation: broker + 5 fog-node containers (tc-netem delay/loss, stress-ng background load,
+# CPU quotas) + scheduler + InfluxDB + Grafana.   Run:  ./run_emulation.sh
+name: laafns
+x-fog: &fog
+  build: {context: .., dockerfile: emulation/Dockerfile}
+  cap_add: [NET_ADMIN]
+  depends_on: [mosquitto]
+  volumes: ["./data:/data:ro"]
+  environment: &fogenv
+    ROLE: fog_node
+    BROKER: mosquitto
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  influxdb:
+    image: influxdb:2.7
+    ports: ["8086:8086"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: adminadmin
+      DOCKER_INFLUXDB_INIT_ORG: iot
+      DOCKER_INFLUXDB_INIT_BUCKET: fog
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: laafns-token
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports: ["3000:3000"]
+    depends_on: [influxdb]
+    environment: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Admin}
+    volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro", "./grafana/dashboards:/var/lib/grafana/dashboards:ro"]
+  # node: (cpu quota, nominal speed, netem round-trip delay, background load)
+  fog1: {<<: *fog, cpus: 1.0, environment: {<<: *fogenv, NODE_ID: "1", SPEED: "0.8", NETEM_DELAY_MS: "4",  NETEM_JITTER_MS: "1", BG_LOAD_PCT: "40"}}
+  fog2: {<<: *fog, cpus: 1.0, environment: {<<: *fogenv, NODE_ID: "2", SPEED: "1.0", NETEM_DELAY_MS: "16", NETEM_JITTER_MS: "3", BG_LOAD_PCT: "20"}}
+  fog3: {<<: *fog, cpus: 1.0, environment: {<<: *fogenv, NODE_ID: "3", SPEED: "1.2", NETEM_DELAY_MS: "30", NETEM_JITTER_MS: "5", BG_LOAD_PCT: "10"}}
+  fog4: {<<: *fog, cpus: 1.0, environment: {<<: *fogenv, NODE_ID: "4", SPEED: "1.5", NETEM_DELAY_MS: "60", NETEM_JITTER_MS: "8", BG_LOAD_PCT: "5"}}
+  fog5: {<<: *fog, cpus: 1.0, environment: {<<: *fogenv, NODE_ID: "5", SPEED: "2.0", NETEM_DELAY_MS: "100", NETEM_JITTER_MS: "10", BG_LOAD_PCT: "0"}}
+  scheduler:
+    build: {context: .., dockerfile: emulation/Dockerfile}
+    profiles: [run]
+    depends_on: [mosquitto, fog1, fog2, fog3, fog4, fog5, influxdb]
+    volumes: ["./data:/data:ro", "../results:/results"]
+    environment:
+      ROLE: scheduler_service
+      BROKER: mosquitto
+      POLICY: ${POLICY:-LAA-FNS}
+      RATE: ${RATE:-10}
+      DURATION: ${DURATION:-40}
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: laafns-token
+      NODES: >-
+        [{"id":1,"prop_rtt":0.004,"comm_cost":1},{"id":2,"prop_rtt":0.016,"comm_cost":2},
+         {"id":3,"prop_rtt":0.030,"comm_cost":3},{"id":4,"prop_rtt":0.060,"comm_cost":4},
+         {"id":5,"prop_rtt":0.100,"comm_cost":5}]

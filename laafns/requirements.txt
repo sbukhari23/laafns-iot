@@ -1,0 +1,9 @@
+simpy
+numpy
+pandas
+scipy
+matplotlib
+python-pptx
+reportlab
+pygments
+pillow
