@@ -4,10 +4,7 @@ from types import SimpleNamespace
 import pytest
 import simpy
 
-from scenarios import congestion, heterogeneous_fleet, node_failure
-
-SHUFFLE_BUG = pytest.mark.xfail(strict=True, raises=AssertionError,
-                                reason="events use fixed indices on a shuffled fleet (phase 2)")
+from scenarios import congestion, heterogeneous_fleet, node_failure, surge
 
 
 def fake_sim(seed):
@@ -30,13 +27,16 @@ def check(event, is_hit, ranks, seed):
     assert not any(is_hit(n) for n in sim.nodes)
 
 
-@SHUFFLE_BUG
 @pytest.mark.parametrize("seed", range(10))
 def test_congestion_hits_five_nearest(seed):
     check(congestion(), lambda n: n.link_penalty > 0, range(5), seed)
 
 
-@SHUFFLE_BUG
 @pytest.mark.parametrize("seed", range(10))
 def test_failure_hits_p6_p7_p9(seed):
     check(node_failure(), lambda n: not n.up, (5, 6, 8), seed)
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_surge_loads_the_strong_nodes(seed):
+    check(surge(), lambda n: n.spec.bg_load == 0.7, (5, 6, 8, 9), seed)

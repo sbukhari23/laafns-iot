@@ -46,9 +46,19 @@ def homogeneous_fleet(seed=0):
 
 
 # ---- dynamic events (SimPy processes) --------------------------------------------------
-def congestion(frac_start=0.3, frac_end=0.7, nodes=(0, 1, 2, 3, 4), penalty=0.12, extra_loss=0.05):
+def nodes_by_delay(specs, ranks):
+    """Node indices at the given propagation-delay ranks (0 = nearest).
+
+    The fleet is shuffled per seed, so events must not use fixed node indices.
+    """
+    order = sorted(range(len(specs)), key=lambda i: specs[i].prop_delay)
+    return [order[r] for r in ranks]
+
+
+def congestion(frac_start=0.3, frac_end=0.7, ranks=(0, 1, 2, 3, 4), penalty=0.12, extra_loss=0.05):
     """Links of the nearest nodes become congested (added delay + loss)."""
     def ev(sim):
+        nodes = nodes_by_delay(sim.specs, ranks)
         yield sim.env.timeout(frac_start * sim.duration)
         for i in nodes:
             sim.nodes[i].link_penalty, sim.nodes[i].link_loss_extra = penalty, extra_loss
@@ -58,8 +68,9 @@ def congestion(frac_start=0.3, frac_end=0.7, nodes=(0, 1, 2, 3, 4), penalty=0.12
     return ev
 
 
-def node_failure(frac_start=0.3, frac_end=0.7, nodes=(5, 6, 8)):
+def node_failure(frac_start=0.3, frac_end=0.7, ranks=(5, 6, 8)):
     def ev(sim):
+        nodes = nodes_by_delay(sim.specs, ranks)
         yield sim.env.timeout(frac_start * sim.duration)
         for i in nodes:
             sim.nodes[i].up = False
@@ -69,9 +80,10 @@ def node_failure(frac_start=0.3, frac_end=0.7, nodes=(5, 6, 8)):
     return ev
 
 
-def surge(frac_start=0.3, frac_end=0.7, nodes=(5, 6, 8, 9), bg=0.7):
+def surge(frac_start=0.3, frac_end=0.7, ranks=(5, 6, 8, 9), bg=0.7):
     """Other tenants load the strongest nodes: static speed ranking becomes wrong."""
     def ev(sim):
+        nodes = nodes_by_delay(sim.specs, ranks)
         yield sim.env.timeout(frac_start * sim.duration)
         for i in nodes:
             sim.nodes[i].spec = type(sim.nodes[i].spec)(**{**sim.nodes[i].spec.__dict__, "bg_load": bg})
