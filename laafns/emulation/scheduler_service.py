@@ -7,7 +7,7 @@ written to a CSV and (if configured) to InfluxDB, where Grafana separates
 import csv, json, os, random, threading, time, urllib.request
 from types import SimpleNamespace
 import paho.mqtt.client as mqtt
-from scheduler import NodeView, POLICIES
+from scheduler import NodeView, POLICIES, RETRY_S, MAX_RETRY
 
 POLICY = os.environ.get("POLICY", "LAA-FNS")
 RATE = float(os.environ.get("RATE", "12"))
@@ -49,6 +49,27 @@ def on_message(client, _, msg):
                 lines.append(f"alert,policy={POLICY},status=suspected,area={area} unacc={d['unacc']:.4f} {ts}")
                 res = "confirmed" if label else "false_alarm"
                 lines.append(f"inspection,policy={POLICY},result={res},area={area} count=1i {ts}")
+
+
+def label_of(area, win):
+    return int(DATA[str(area)]["label"][str(win)])
+
+
+def dispatch(rid, area, win, t_create, tries=0):
+    """Send one request; if no node is eligible, try again later without blocking."""
+    req = SimpleNamespace(area=area, window=win, high_priority=False)
+    with lock:
+        v = policy.select(req, now())
+        if v is None:
+            if tries < MAX_RETRY:
+                threading.Timer(RETRY_S, dispatch, (rid, area, win, t_create, tries + 1)).start()
+            else:
+                rows.append(dict(rid=rid, node="", latency_ms="", ok=0, flag=0,
+                                 label=label_of(area, win), rejected=1))
+            return
+        v.outstanding += 1
+        pending[rid] = (v, now(), t_create, area, win)
+    c.publish(f"fog/{v.node_id}/req", json.dumps(dict(rid=rid, area=area, window=win)))
 
 
 def timeouts():
@@ -96,22 +117,14 @@ nodes_sel = {}
 while now() < end:
     time.sleep(rng.expovariate(RATE))
     area, win = pool[rid % len(pool)]
-    req = SimpleNamespace(area=area, window=win, high_priority=False)
-    with lock:
-        v = policy.select(req, now())
-        if v is None:
-            rows.append(dict(rid=rid, node="", latency_ms="", ok=0, flag=0, label=0)); rid += 1; continue
-        v.outstanding += 1
-        t = now()
-        pending[rid] = (v, t, t, area, win)
-    c.publish(f"fog/{v.node_id}/req", json.dumps(dict(rid=rid, area=area, window=win)))
+    dispatch(rid, area, win, now())
     rid += 1
-time.sleep(TIMEOUT + 0.5)                           # drain
+time.sleep(MAX_RETRY * RETRY_S + TIMEOUT + 0.5)     # drain
 with lock:
     pass
 os.makedirs("/results", exist_ok=True)
 with open(f"/results/emulation_{POLICY}.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=["rid", "node", "latency_ms", "ok", "flag", "label"])
+    w = csv.DictWriter(f, fieldnames=["rid", "node", "latency_ms", "ok", "flag", "label", "rejected"], restval=0)
     w.writeheader(); w.writerows(rows)
     print(f"{POLICY}: {len(rows)} requests, overhead {sum(policy.decision_times)/len(policy.decision_times)*1000:.3f} ms/decision")
 if INFLUX:

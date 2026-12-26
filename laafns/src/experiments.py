@@ -61,7 +61,8 @@ def run_once(args):
                 p99_ms=float(np.nanpercentile(okl, 99)),
                 completion=float(ok.mean()), ontime=float(ontime.mean()),
                 lost=float(np.mean([r.lost for r in R])),
-                pending=float(np.mean([(not r.ok) and (not r.lost) for r in R])),
+                rejected=float(np.mean([r.rejected for r in R])),
+                pending=float(np.mean([not (r.ok or r.lost or r.rejected) for r in R])),
                 hp_mean_ms=float(np.nanmean(lat[hp])) if hp.any() else np.nan,
                 hp_p95_ms=float(np.nanpercentile(lat[hp & ok], 95)) if (hp & ok).any() else np.nan,
                 hp_ontime=float(ontime[hp].mean()) if hp.any() else np.nan,
@@ -145,15 +146,16 @@ def main():
 
     # 4. weight sensitivity (separate seeds from the main evaluation -> no tuning on test seeds)
     sens_seeds = [100 + s for s in seeds]
-    W = {"default (0.5,.25,.1,.15)": DEFAULT_WEIGHTS, "latency only": (1, 0, 0, 0), "equal": (.25, .25, .25, .25),
+    W = {"default (0.6,.2,.1,.1)": DEFAULT_WEIGHTS, "latency only": (1, 0, 0, 0), "equal": (.25, .25, .25, .25),
          "no latency term": (0, .4, .2, .4), "cost heavy": (.3, .1, .5, .1), "load heavy": (.2, .6, .1, .1)}
     for wl in (0.0, 0.25, 0.5, 0.75, 1.0):
         rest = np.array(DEFAULT_WEIGHTS[1:]) / sum(DEFAULT_WEIGHTS[1:]) * (1 - wl)
-        W[f"w_lat={wl:.2f}"] = (wl, *rest.tolist())
+        w = (wl, *rest.tolist())
+        if w not in W.values():          # e.g. w_lat=1 is already "latency only"
+            W[f"w_lat={wl:.2f}"] = w
     sj = [(sc, "LAA-FNS", s, w, dur, THEFT_MAG) for sc in ("High load", "Congested links") for w in W.values() for s in sens_seeds[:len(seeds)]]
     sdf = pd.DataFrame(pmap(run_once, sj))
-    names = list(W)
-    sdf["weights"] = [names[list(W.values()).index(tuple(w))] for w in [j[3] for j in sj]]
+    sdf["weights"] = [name for _ in ("High load", "Congested links") for name in W for _ in sens_seeds]
     sdf.to_csv(os.path.join(out, "sensitivity.csv"), index=False)
     print(f"sensitivity done ({time.time()-t:.0f}s)")
 

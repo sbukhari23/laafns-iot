@@ -82,13 +82,13 @@ fig.savefig(f"{F}/detection.png"); plt.close(fig)
 
 # 5. weight sensitivity
 sens = pd.read_csv(f"{R}/sensitivity.csv")
-names = ["default (0.5,.25,.1,.15)", "latency only", "equal", "no latency term", "cost heavy", "load heavy"]
+names = ["default (0.6,.2,.1,.1)", "latency only", "equal", "no latency term", "cost heavy", "load heavy"]
 fig, axs = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
 for ax, sc in zip(axs, ["High load", "Congested links"]):
     d = sens[sens.scenario == sc]
     m = d.groupby("weights").p95_ms.mean().reindex(names); e = d.groupby("weights").p95_ms.apply(ci).reindex(names)
     ax.barh(range(len(names)), m, xerr=e, color=["#e4572e"] + ["#9aa5b1"] * 5, capsize=2, error_kw={"lw": .8})
-    ax.set_yticks(range(len(names))); ax.set_yticklabels([n.replace(" (0.5,.25,.1,.15)", "") for n in names]); ax.invert_yaxis()
+    ax.set_yticks(range(len(names))); ax.set_yticklabels([n.replace(" (0.6,.2,.1,.1)", "") for n in names]); ax.invert_yaxis()
     ax.set_title(f"{sc}: p95 latency (ms)", loc="left", fontsize=10)
 fig.savefig(f"{F}/sensitivity.png"); plt.close(fig)
 

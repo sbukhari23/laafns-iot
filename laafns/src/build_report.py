@@ -208,8 +208,8 @@ S += [P(f"<b>End-to-end effect.</b> In the scenario runs, recall is measured on 
 S += [Paragraph("4.4 Sensitivity to score weights", H2), img(f"{F}/sensitivity.png", 0.9 * W, "Figure 7. p95 latency for several weight settings (10 seeds not used in the main evaluation).")]
 sh = sens[sens.scenario == "High load"].groupby("weights").p95_ms.mean(); sc_ = sens[sens.scenario == "Congested links"].groupby("weights").p95_ms.mean()
 S += [P(f"Results are moderately sensitive to the weights. Ignoring latency (no latency term, or w<sub>lat</sub> = 0) is clearly worse under congestion "
-        f"({sc_['no latency term']:.0f} ms vs {sc_['default (0.5,.25,.1,.15)']:.0f} ms p95), and a cost-heavy setting hurts in both scenarios. The default is not optimal in every case: equal weights give a lower p95 under high load "
-        f"({sh['equal']:.0f} vs {sh['default (0.5,.25,.1,.15)']:.0f} ms) but a worse one under congestion ({sc_['equal']:.0f} vs {sc_['default (0.5,.25,.1,.15)']:.0f} ms). "
+        f"({sc_['no latency term']:.0f} ms vs {sc_['default (0.6,.2,.1,.1)']:.0f} ms p95), and a cost-heavy setting hurts in both scenarios. The default is not optimal in every case: equal weights give a lower p95 under high load "
+        f"({sh['equal']:.0f} vs {sh['default (0.6,.2,.1,.1)']:.0f} ms) but a worse one under congestion ({sc_['equal']:.0f} vs {sc_['default (0.6,.2,.1,.1)']:.0f} ms). "
         "We kept the default fixed in advance rather than tuning it to the results; an operator could choose weights per deployment.")]
 S += [Paragraph("4.5 Scheduler overhead", H2), img(f"{F}/overhead.png", 0.55 * W, "Figure 8. Decision time versus number of candidate nodes (single-threaded Python).")]
 o10 = ov[(ov.nodes == 10) & (ov.policy == "LAA-FNS")].overhead_ms.iloc[0]; o1k = ov[(ov.nodes == 1000) & (ov.policy == "LAA-FNS")].overhead_ms.iloc[0]

@@ -11,7 +11,7 @@ import math
 import numpy as np
 import simpy
 
-from scheduler import NodeView
+from scheduler import NodeView, RETRY_S, MAX_RETRY
 from detection import Detector
 
 HEARTBEAT_PERIOD = 1.0
@@ -52,6 +52,7 @@ class Request:
     flag: bool = None
     unacc: float = None
     lost: bool = False
+    rejected: bool = False          # still no eligible node after all retries
 
 
 class FogNode:
@@ -130,8 +131,13 @@ class FogSim:
     def _handle(self, r):
         env = self.env
         view = self.policy.select(r, env.now)
+        for _ in range(MAX_RETRY):             # nothing eligible: retry; the wait counts as latency
+            if view is not None:
+                break
+            yield env.timeout(RETRY_S)
+            view = self.policy.select(r, env.now)
         if view is None:
-            r.lost = True                      # nothing eligible
+            r.rejected = True
             return
         node = self.nodes[view.node_id]
         r.node = node.nid

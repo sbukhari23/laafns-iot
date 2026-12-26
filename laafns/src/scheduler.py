@@ -9,12 +9,14 @@ import time
 from dataclasses import dataclass, field
 
 # Default weights of the LAA-FNS score (latency, workload, comm. cost, resource pressure)
-DEFAULT_WEIGHTS = (0.50, 0.25, 0.10, 0.15)
+DEFAULT_WEIGHTS = (0.60, 0.20, 0.10, 0.10)      # Assignment 1, section 5.4
 EWMA_ALPHA = 0.3
 HEARTBEAT_TIMEOUT = 3.0       # s without heartbeat -> node considered unreachable
 SUSPECT_TIME = 4.0            # s a node stays ineligible after repeated timeouts
 SUSPECT_AFTER = 2             # consecutive timeouts before a node is suspected
 STALE_TAU = 15.0              # s; old measurements fade back to the static prior
+# no eligible node (Assignment 1, Algorithm 1 step 4): wait and reselect, never drop silently
+RETRY_S, MAX_RETRY = 0.1, 3
 
 
 @dataclass
@@ -146,10 +148,6 @@ class LAAFNS(Policy):
         C = self._norm([v.comm_cost for v in cands])
         R = self._norm([v.util for v in cands])
         wl, ww, wc, wr = self.w
-        # high-priority requests weight latency more heavily
-        if req.high_priority:
-            wl, ww = wl + 0.2, max(0.0, ww - 0.1)
-            wc = max(0.0, wc - 0.1)
         scores = [wl * L[i] + ww * W[i] + wc * C[i] + wr * R[i] for i in range(len(cands))]
         return cands[min(range(len(cands)), key=scores.__getitem__)]
 
