@@ -61,7 +61,7 @@ for i, p in enumerate(POL):
     ax.bar(np.arange(len(scen)) + (i - 1.5) * .2, g.mean().reindex(scen) * 100, .2, yerr=g.apply(ci).reindex(scen) * 100, color=COL[p], label=p, capsize=2, error_kw={"lw": .8})
 ax.set_ylim(55, 101); ax.set_ylabel("requests answered within deadline (%)")
 ax.set_xticks(range(len(scen))); ax.set_xticklabels([s.replace(" ", "\n", 1) for s in scen], fontsize=8)
-ax.legend(ncol=4, fontsize=8, frameon=False, loc="lower right")
+ax.legend(ncol=4, fontsize=8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.17))
 ax.set_title("Timely completion rate (lost and pending requests count as failures)", loc="left", fontsize=10)
 fig.savefig(f"{F}/completion.png"); plt.close(fig)
 

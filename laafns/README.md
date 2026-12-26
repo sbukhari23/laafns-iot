@@ -11,12 +11,28 @@ Team The NextStep – CS-335 Internet of Things (BESE-14-A).
 - `src/experiments.py` – all experiments (10 runs, 95% CI) → `results/*.csv`.
 - `src/figures.py`, `src/codeshots.py`, `src/build_report.py`, `src/build_pptx.py` – figures, code screenshots, report, slides.
 - `emulation/` – Docker Compose emulation (Mosquitto, 5 fog containers with tc-netem + stress-ng, scheduler, InfluxDB, Grafana).
-  **Written but not executed** (the dev machine had no Docker Compose plugin). Run `emulation/run_emulation.sh`.
+  Run once per policy; it agrees with the simulator for Random and Nearest, not for LAA-FNS or Least-loaded
+  (`results/emulation_vs_sim.csv`, dashboard in `figures/grafana_dashboard.png`).
+- `tests/` – pytest tests.
 
-## Reproduce
-    python -m venv .venv && .venv/bin/pip install -r requirements.txt
-    .venv/bin/python src/experiments.py          # ~4 min on 8 cores; --quick for a smoke test
-    .venv/bin/python src/figures.py && .venv/bin/python src/codeshots.py
-    .venv/bin/python src/build_report.py && .venv/bin/python src/build_pptx.py
+## Reproduce (Windows PowerShell)
+Run from the repository root (the folder above `laafns/`); the virtual environment is `.venv` there.
+
+    python -m venv .venv                                   # Python 3.12
+    .venv\Scripts\python -m pip install -r laafns\requirements.txt
+    .venv\Scripts\python -m pytest laafns\tests -q
+    .venv\Scripts\python laafns\src\experiments.py --quick   # smoke test, writes laafns\results_quick\
+    .venv\Scripts\python laafns\src\experiments.py           # full run, overwrites laafns\results
+    .venv\Scripts\python laafns\src\figures.py
+    .venv\Scripts\python laafns\src\codeshots.py
+    .venv\Scripts\python laafns\src\build_report.py
+    .venv\Scripts\python laafns\src\build_pptx.py
+
+## Emulation (Linux or WSL with Docker Compose)
+Needs a Python environment with `requirements.txt` installed; point `PY` at it:
+
+    cd laafns/emulation
+    PY=~/laafns-venv/bin/python ./run_emulation.sh
+    docker compose down -v                                 # stop everything
 
 `src/hugepage_fix.py` is imported before numpy: on the dev machine numpy's hugepage madvise corrupted large arrays.

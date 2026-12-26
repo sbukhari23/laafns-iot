@@ -1,6 +1,6 @@
 """Build the project report PDF from results/, figures/ and the source code."""
 import hugepage_fix  # noqa: F401
-import os
+import json, os
 import numpy as np, pandas as pd
 from scipy import stats
 from PIL import Image
@@ -62,6 +62,23 @@ ov = pd.read_csv(f"{R}/overhead_scaling.csv"); sens = pd.read_csv(f"{R}/sensitiv
 scen = list(dict.fromkeys(runs.scenario)); POL = ["Random", "Nearest", "Least-loaded", "LAA-FNS"]
 
 
+def rv(sc, base, metric="p95_ms"):
+    return red[(red.scenario == sc) & (red.baseline == base) & (red.metric == metric)].iloc[0]
+
+
+HET = [s for s in scen if s != "Similar nodes"]
+het = lambda base: [rv(s, base).reduction_pct for s in HET]
+assert all(v > 0 for b in POL[:3] for v in het(b)), "text says LAA-FNS has the lowest p95 in every heterogeneous scenario"
+sim_ll, sim_rnd = rv("Similar nodes", "Least-loaded"), rv("Similar nodes", "Random")
+assert sim_ll.reduction_pct < 0 and sim_rnd.reduction_pct < 0, "text says LAA-FNS is slower on similar nodes"
+mg = runs.groupby(["scenario", "policy"])[["ontime", "completion", "mean_ms", "p95_ms"]].mean()
+miss = lambda pol: [(1 - mg.loc[(s, pol)].ontime) * 100 for s in HET]
+laa_means = [mg.loc[(s, "LAA-FNS")].mean_ms for s in HET]
+laa_ontime = [mg.loc[(s, "LAA-FNS")].ontime * 100 for s in scen]
+n_rejected = int(round((runs.rejected * runs.n).sum()))
+emu = pd.read_csv(f"{R}/emulation_vs_sim.csv").set_index("policy")
+
+
 def pm(g, metric, scale=1.0, nd=1):
     return f"{g[metric].mean() * scale:.{nd}f} ± {ci(g[metric]) * scale:.{nd}f}"
 
@@ -80,19 +97,18 @@ S += [Paragraph("Abstract", H1),
         "weighted score of estimated latency, workload, communication cost and resource pressure. We evaluate it in a SimPy discrete-event model "
         "of 10 distribution areas and 10 heterogeneous fog nodes against Random, Nearest-node and Least-loaded selection in six scenarios, with "
         "10 runs each and 95% confidence intervals. In the five heterogeneous scenarios LAA-FNS lowered p95 latency by "
-        f"{red[(red.metric=='p95_ms')&(red.scenario!='Similar nodes')&(red.baseline=='Least-loaded')].reduction_pct.min():.0f}–"
-        f"{red[(red.metric=='p95_ms')&(red.scenario!='Similar nodes')&(red.baseline=='Least-loaded')].reduction_pct.max():.0f}% against Least-loaded and "
-        f"{red[(red.metric=='p95_ms')&(red.scenario!='Similar nodes')&(red.baseline=='Random')].reduction_pct.min():.0f}–"
-        f"{red[(red.metric=='p95_ms')&(red.scenario!='Similar nodes')&(red.baseline=='Random')].reduction_pct.max():.0f}% against Random. "
-        "When the nodes are nearly identical it gains almost nothing, as expected. The energy-balance detector reaches recall ≈ 1.0 for theft of "
-        "5% of area energy or more, and is weak below 2%. A discrepancy is treated as a <i>suspected imbalance</i> for inspection, not as proof of theft.")]
+        f"{min(het('Least-loaded')):.0f}–{max(het('Least-loaded')):.0f}% against Least-loaded and {min(het('Random')):.0f}–{max(het('Random')):.0f}% against Random. "
+        f"When the nodes are identical it does not help: it was {abs(sim_ll.reduction_pct):.1f}% slower than Least-loaded and {abs(sim_rnd.reduction_pct):.1f}% slower than Random. "
+        "The energy-balance detector reaches recall ≈ 1.0 for theft of 5% of area energy or more, and is weak below 2%. "
+        "A small Docker emulation agreed with the simulator on the node choices of Random and Nearest, but not of LAA-FNS or Least-loaded. "
+        "A discrepancy is treated as a <i>suspected imbalance</i> for inspection, not as proof of theft.")]
 
 S += [Paragraph("1. Introduction and Goal", H1),
       P("Theft-detection research mostly improves classifier accuracy on consumption data. It rarely treats response time or the choice of "
         "compute node as design variables, while generic fog-offloading work handles arbitrary tasks without metering-specific rules. "
         "This project implements and tests the Assignment 1 design without hardware. The contributions are: (1) a physical energy-balance "
         "detector that needs no labeled theft history; (2) the LAA-FNS scheduler with eligibility rules and per-request re-evaluation; "
-        "(3) a SimPy model of the network and fog layer; (4) a small Docker emulation stack (written, see limitations); and (5) a reproducible evaluation with confidence intervals.")]
+        "(3) a SimPy model of the network and fog layer; (4) a small Docker emulation of five fog nodes (Section 5); and (5) a reproducible evaluation with confidence intervals.")]
 
 S += [Paragraph("2. System Design", H1), img(f"{F}/architecture.png", caption="Figure 1. Architecture: meters → gateway → LAA-FNS → fog nodes → threshold check."),
       Paragraph("2.1 Data and theft model", H2),
@@ -117,16 +133,17 @@ S += [img(f"{F}/code/serve.png", 0.95 * W, "Listing 3. fognet.py: request handli
       Paragraph("2.4 LAA-FNS scheduler", H2),
       P("<b>Step 1, eligibility.</b> A node is removed if it lacks data access to the request's area, is not authorized for high-priority (sensitive) requests, "
         "has missed heartbeats or timed out repeatedly (connectivity), or has no queue space (capacity). "
-        "<b>Step 2, score.</b> The remaining nodes are ranked by score = 0.50·L + 0.25·W + 0.10·C + 0.15·R, where each term is min-max normalised "
-        "over the eligible set: L is the estimated latency (moving average of measured round-trip transport time plus processing time, and queueing if all cores are busy), "
-        "W the outstanding requests per core, C the communication cost, and R the utilisation reported by the heartbeat. High-priority requests shift weight "
-        "toward latency. <b>Step 3, feedback.</b> Each response updates exponential moving averages (α=0.3). Measurements fade back to the static prior with a 15 s time "
+        "<b>Step 2, score.</b> The remaining nodes are ranked by score = 0.60·L + 0.20·W + 0.10·C + 0.10·R, where each term is min-max normalised "
+        "over the eligible set (weights from the Assignment 1 design; one set for all requests): L is the estimated latency (moving average of measured round-trip transport time plus processing time, and queueing if all cores are busy), "
+        "W the outstanding requests per core, C the communication cost, and R the utilisation reported by the heartbeat. "
+        "If no node is eligible, the request waits 100 ms and is tried again, up to three times; it is then recorded as <i>rejected</i>. The waiting time counts as latency. "
+        "<b>Step 3, feedback.</b> Each response updates exponential moving averages (α=0.3). Measurements fade back to the static prior with a 15 s time "
         "constant so that a node that was slow earlier is re-tested, and a node is suspected only after two consecutive timeouts, because a single timeout may be packet loss."),
       img(f"{F}/code/eligibility.png", 0.9 * W, "Listing 4. scheduler.py: eligibility filter (shared by all four policies)."),
       img(f"{F}/code/laafns_score.png", 0.95 * W, "Listing 5. scheduler.py: the LAA-FNS score and selection."),
       img(f"{F}/code/feedback.png", 0.9 * W, "Listing 6. scheduler.py: measurement feedback, probation after repeated timeouts."),
       P("<b>Baselines.</b> Random picks uniformly among eligible nodes; Nearest picks the lowest configured propagation delay; Least-loaded picks the lowest "
-        "(outstanding + reported utilisation)/cores. All three use the same eligibility filter, so the comparison isolates the ranking rule.")]
+        "outstanding/cores + reported utilisation. All three use the same eligibility filter, so the comparison isolates the ranking rule.")]
 
 fleet = [["Node profile", "Cores", "Speed", "One-way prop. delay", "Bandwidth", "Cost", "Bg load"]]
 from scenarios import heterogeneous_fleet  # noqa: E402
@@ -137,13 +154,13 @@ for i in range(10):
 
 S += [Paragraph("3. Experimental Setup", H1),
       P("The heterogeneous fleet has nearby nodes that are weak and busy, and distant nodes that are strong and idle, which is the usual edge-versus-cloud trade-off. "
-        "Profiles are randomly assigned to node indices for each run, and each node sees 6–8 of the 10 areas (every area is served by at least 3 authorized nodes). "
+        "Profiles are randomly assigned to node indices for each run, and each node sees 6–9 of the 10 areas (every area is served by at least 3 authorized nodes). "
         "Processing work is 40 ms on a speed-1.0 CPU; one request carries 4 kB. Each run simulates 120 s of Poisson arrivals followed by a 5 s drain."),
       table(fleet, [2.6 * cm, 1.4 * cm, 1.4 * cm, 3.4 * cm, 2.4 * cm, 1.4 * cm, 1.8 * cm]), Spacer(1, 6)]
 sc_rows = [["Scenario", "Rate", "Event", "Fleet"],
            ["Low load", "25 req/s", "none", "heterogeneous"], ["High load", "110 req/s", "none (4.4× the Low-load rate; ≈12% of aggregate fleet capacity, but individual weak nodes saturate)", "heterogeneous"],
            ["Congested links", "60 req/s", "+120 ms delay, +5% loss on 5 nearest nodes, 30–70% of run", "heterogeneous"],
-           ["Node failure", "60 req/s", "3 strong nodes down 30–70% of run", "heterogeneous"],
+           ["Node failure", "60 req/s", "3 of the stronger nodes (propagation-delay ranks 6, 7 and 9 of 10) down 30–70% of run", "heterogeneous"],
            ["Mixed priority", "70 req/s", "25% high-priority (authorized nodes only, 250 ms deadline)", "heterogeneous"],
            ["Similar nodes", "60 req/s", "none (control)", "10 identical nodes"]]
 CELL = ParagraphStyle("CELL", parent=B, fontSize=8, leading=10, alignment=0, spaceAfter=0)
@@ -151,7 +168,7 @@ sc_rows = [[Paragraph(str(c), CELL) for c in r] for r in sc_rows]
 S += [table(sc_rows, [3 * cm, 2.1 * cm, 8.4 * cm, 3 * cm]), Spacer(1, 6),
       P("Each scenario × policy uses the same 10 seeds (seed controls dataset, fleet assignment and arrivals, so policies see identical conditions). We report the mean with a "
         "95% Student-t confidence interval over the 10 runs, and paired t-tests for latency reduction. Weight sensitivity uses 10 <i>different</i> seeds so that no weights are tuned on the evaluation seeds. "
-        "Defaults were fixed in advance and were not tuned.")]
+        "The default weights are those of the Assignment 1 design and were not tuned on the results.")]
 
 # results
 S += [Paragraph("4. Results", H1), Paragraph("4.1 Latency", H2), img(f"{F}/latency.png", caption="Figure 3. Average and 95th-percentile end-to-end latency (mean ± 95% CI, 10 runs).")]
@@ -171,18 +188,21 @@ for sc in scen:
         row.append(f"mean {m.reduction_pct:.1f}% | p95 {p.reduction_pct:.1f} ± {p.ci95:.1f}%")
     rr.append(row)
 S += [table(rr, [3.2 * cm, 4.6 * cm, 4.6 * cm, 4.6 * cm], fs=7.5), Paragraph("Table 2. LAA-FNS latency reduction (positive = LAA-FNS faster).", CAP), Spacer(1, 6)]
-sim = red[(red.scenario == "Similar nodes") & (red.baseline == "Least-loaded") & (red.metric == "p95_ms")].iloc[0]
 S += bullets([
-    "<b>Heterogeneous fleets:</b> LAA-FNS has the lowest p95 in every heterogeneous scenario. The gain over Least-loaded is largest under congested links "
-    f"({red[(red.scenario=='Congested links')&(red.baseline=='Least-loaded')&(red.metric=='p95_ms')].iloc[0].reduction_pct:.0f}%), where it learns from measured round-trip time that the nearby nodes became slow, "
-    "while Least-loaded only sees queue lengths.",
-    f"<b>Similar nodes (control):</b> the gain over Random is only {red[(red.scenario=='Similar nodes')&(red.baseline=='Random')&(red.metric=='p95_ms')].iloc[0].reduction_pct:.1f}% and LAA-FNS is "
-    f"{abs(sim.reduction_pct):.1f}% <i>slower</i> than Least-loaded at p95 (p = {sim.p_value:.2f}); with no differences to exploit, the extra score terms only add noise. This matches the expectation in the proposal.",
-    "<b>Nearest-node is poor here by construction:</b> nearby nodes are the weak, busy ones in this fleet. In a fleet where the nearest node is also the strongest it would perform far better; the large reductions against Nearest should not be over-interpreted."])
+    "<b>Heterogeneous fleets:</b> LAA-FNS has the lowest mean p95 in every heterogeneous scenario. The gain over Least-loaded is largest under congested links "
+    f"({rv('Congested links', 'Least-loaded').reduction_pct:.0f}%). This fits the design: LAA-FNS measures round-trip time and can see that links became slow, "
+    "while Least-loaded sees only outstanding requests and utilisation.",
+    f"<b>Similar nodes (control):</b> LAA-FNS is <i>slower</i>, by {abs(sim_ll.reduction_pct):.1f}% against Least-loaded and {abs(sim_rnd.reduction_pct):.1f}% against Random at p95 "
+    f"(p = {sim_ll.p_value:.1g} and {sim_rnd.p_value:.1g}). The proposal expected little gain here; what we measured is a small loss. We have not tested its cause.",
+    "<b>Nearest-node is poor here by construction:</b> in the heterogeneous fleet the nearby nodes are the weak, busy ones, and on identical nodes all delays tie, so it keeps "
+    "choosing the first eligible node in the list. The large reductions against Nearest should not be over-interpreted."])
 S += [img(f"{F}/completion.png", 0.85 * W, "Figure 5. Share of requests answered within their deadline."),
-      P("Completion is about 99% for all policies because the loss rate is low and failed nodes are detected by missed heartbeats; the policies differ mainly in "
-        "whether answers arrive <i>in time</i>: Nearest misses the 500 ms deadline for 19–37% of requests, Random for up to 5.5% under high load. "
-        "In the node-failure scenario all policies lose the requests that are in flight when the nodes fail, before the heartbeat timeout removes them.")]
+      P(f"Completion (a response received) is {runs.groupby(['scenario', 'policy']).completion.mean().min()*100:.0f}–{runs.groupby(['scenario', 'policy']).completion.mean().max()*100:.0f}% "
+        "for every policy and scenario; the policies differ mainly in whether answers arrive <i>in time</i>. "
+        f"In the heterogeneous scenarios Nearest misses the deadline for {min(miss('Nearest')):.0f}–{max(miss('Nearest')):.0f}% of requests and Random for up to {max(miss('Random')):.1f}%; "
+        f"LAA-FNS answers {min(laa_ontime):.1f}–{max(laa_ontime):.1f}% in time in all six scenarios. "
+        + (f"No request was rejected in any run, so these results show no effect of the retry rule. " if n_rejected == 0 else f"{n_rejected} requests were rejected. ")
+        + "In the node-failure scenario requests in flight on a failing node are lost, and requests can still be sent to it until its heartbeats time out.")]
 
 dd = det[det.k == 3].copy(); dd["kind2"] = dd.kind
 S += [Paragraph("4.3 Detection precision and recall", H2), img(f"{F}/detection.png", caption="Figure 6. Precision and recall versus theft magnitude (pooled windows over 10 areas, 10 runs).")]
@@ -207,15 +227,19 @@ S += [P(f"<b>End-to-end effect.</b> In the scenario runs, recall is measured on 
 
 S += [Paragraph("4.4 Sensitivity to score weights", H2), img(f"{F}/sensitivity.png", 0.9 * W, "Figure 7. p95 latency for several weight settings (10 seeds not used in the main evaluation).")]
 sh = sens[sens.scenario == "High load"].groupby("weights").p95_ms.mean(); sc_ = sens[sens.scenario == "Congested links"].groupby("weights").p95_ms.mean()
-S += [P(f"Results are moderately sensitive to the weights. Ignoring latency (no latency term, or w<sub>lat</sub> = 0) is clearly worse under congestion "
-        f"({sc_['no latency term']:.0f} ms vs {sc_['default (0.6,.2,.1,.1)']:.0f} ms p95), and a cost-heavy setting hurts in both scenarios. The default is not optimal in every case: equal weights give a lower p95 under high load "
-        f"({sh['equal']:.0f} vs {sh['default (0.6,.2,.1,.1)']:.0f} ms) but a worse one under congestion ({sc_['equal']:.0f} vs {sc_['default (0.6,.2,.1,.1)']:.0f} ms). "
-        "We kept the default fixed in advance rather than tuning it to the results; an operator could choose weights per deployment.")]
+DFLT = "default (0.6,.2,.1,.1)"
+assert sh["equal"] < sh[DFLT] and sc_["w_lat=0.75"] < sc_[DFLT], "sensitivity text no longer matches the CSV"
+S += [P("Results are sensitive to the weights, more so under congestion. There, removing the latency term is clearly worse "
+        f"({sc_['no latency term']:.0f} ms vs {sc_[DFLT]:.0f} ms p95), as are equal weights ({sc_['equal']:.0f} ms), load-heavy ({sc_['load heavy']:.0f} ms) and cost-heavy "
+        f"({sc_['cost heavy']:.0f} ms) settings. The default is not the best setting in either scenario: under high load equal weights give a lower p95 "
+        f"({sh['equal']:.0f} vs {sh[DFLT]:.0f} ms), and under congestion w<sub>lat</sub> = 0.75 is slightly lower ({sc_['w_lat=0.75']:.0f} vs {sc_[DFLT]:.0f} ms). "
+        "The default weights are those of the Assignment 1 design and were not tuned on these results.")]
 S += [Paragraph("4.5 Scheduler overhead", H2), img(f"{F}/overhead.png", 0.55 * W, "Figure 8. Decision time versus number of candidate nodes (single-threaded Python).")]
 o10 = ov[(ov.nodes == 10) & (ov.policy == "LAA-FNS")].overhead_ms.iloc[0]; o1k = ov[(ov.nodes == 1000) & (ov.policy == "LAA-FNS")].overhead_ms.iloc[0]
 o10b = ov[(ov.nodes == 10) & (ov.policy == "Least-loaded")].overhead_ms.iloc[0]
-S += [P(f"With 10 nodes LAA-FNS takes {o10:.3f} ms per decision (Least-loaded {o10b:.3f} ms), grows linearly, and reaches {o1k:.1f} ms at 1000 nodes. "
-        "This is far below the 100 ms request latencies, so the scheduling overhead is negligible at the intended scale.")]
+S += [P(f"With 10 nodes LAA-FNS takes {o10:.3f} ms per decision (Least-loaded {o10b:.3f} ms), grows roughly linearly, and reaches {o1k:.1f} ms at 1000 nodes. "
+        f"This is far below the mean request latency of LAA-FNS ({min(laa_means):.0f}–{max(laa_means):.0f} ms in the heterogeneous scenarios). "
+        "These are wall-clock timings and vary with the machine and its load.")]
 
 S += [Paragraph("5. Emulation Check (Docker)", H1),
       P("The <font face='Courier'>emulation/</font> folder holds a Docker Compose setup: Mosquitto broker, five fog-node containers with CPU quotas, "
@@ -225,29 +249,66 @@ S += [Paragraph("5. Emulation Check (Docker)", H1),
         "<font face='Courier'>compare_emulation_sim.py</font> compares per-node request shares and latency against the SimPy model of the same five-node fleet."),
       img(f"{F}/code/compose.png", 0.95 * W, "Listing 7. docker-compose.yml: fog-node definitions (CPU quota, speed, netem delay, background load)."),
       img(f"{F}/code/entrypoint.png", 0.95 * W, "Listing 8. entrypoint.sh: tc-netem and stress-ng set-up inside each container."),
-      P("<b>Status: this part was written but not executed.</b> The development machine had Docker but no Docker Compose plugin, and installing one was not possible in the working session. "
-        "Therefore no emulation results are reported and the claim 'scheduler decisions match the simulator' is <b>not verified</b> here. "
-        "Run <font face='Courier'>emulation/run_emulation.sh</font> on a machine with Docker Compose v2 to produce <font face='Courier'>results/emulation_vs_sim.csv</font>.")]
+      P("We ran the stack once per policy (Docker in WSL, 10 requests/s for 40 s, about 400 requests each) and compared it with the simulator "
+        "of the same five-node fleet (mean of 10 seeds). Node 1 is the nearest and slowest, node 5 the farthest and fastest.")]
+share = lambda s: " / ".join(f"{v*100:.0f}" for v in json.loads(s))
+erows = [["Policy", "Share of requests per node 1–5 (%)\nsimulator", "emulation", "Mean / p95 (ms)\nsimulator", "emulation"]]
+for p in POL:
+    e = emu.loc[p]
+    erows.append([p, share(e.sim_share), share(e.emu_share), f"{e.sim_mean_ms:.0f} / {e.sim_p95_ms:.0f}", f"{e.emu_mean_ms:.0f} / {e.emu_p95_ms:.0f}"])
+S += [table(erows, [2.5 * cm, 5 * cm, 3.6 * cm, 2.9 * cm, 3 * cm], fs=7.5), Paragraph("Table 4. Emulation against simulator (emulation_vs_sim.csv).", CAP), Spacer(1, 6),
+      P("<b>The emulation confirms the simulator only in part.</b> The node choices agree for Random (roughly even) and Nearest (almost everything to node 1), "
+        "although the latencies of Nearest differ considerably. They do <b>not</b> agree for LAA-FNS or Least-loaded: both send most requests to nodes 1 and 2 "
+        "in the containers, unlike in the simulator. "
+        f"In the emulation LAA-FNS ties Least-loaded ({emu.loc['LAA-FNS'].emu_mean_ms:.0f} vs {emu.loc['Least-loaded'].emu_mean_ms:.0f} ms mean), so it does not reproduce the simulated gain. "
+        "A likely cause, read from the code and <i>not tested</i>: an emulated node's heartbeat reports only busy or idle (0 or 1) as utilisation, "
+        "so idle nodes often tie and ties go to the first node. With one short run per policy, these numbers are a check of behaviour, not a performance measurement. "
+        "We did not change the setup and rerun after seeing the result."),
+      img(f"{F}/grafana_dashboard.png", W, "Figure 9. Grafana dashboard of the emulation: latency, suspected imbalances and inspection outcomes shown separately.")]
 
-S += [Paragraph("6. Limitations and Honest Notes", H1)] + bullets([
+S += [Paragraph("6. Relation to Assignments 2 and 3", H1),
+      P("This project implements the Assignment 1 design, as the proposal requires, with its own simulator; it does not reuse the Assignment 2 simulator. "
+        "The main differences are:")]
+CELL2 = ParagraphStyle("CELL2", parent=CELL)
+arows = [["Aspect", "Assignment 2", "This project"],
+         ["Weights", "0.60/0.20/0.10/0.10", "same"],
+         ["Run length, seeds", "60 simulated minutes, 10 seeds", "120 s, 10 seeds"],
+         ["Offered load", "0.30–0.85 of capacity", "about 3–12% of fleet CPU capacity"],
+         ["Fog nodes", "800–1400 MIPS, one FIFO queue each", "1–8 cores, priority queue of limited length, background load"],
+         ["Work per request", "about 600 million instructions (about 0.55 s)", "40 ms on a speed-1.0 CPU"],
+         ["Eligibility", "7 neighbouring candidates per area; deadline filter for urgent requests", "data-access list, authorization, heartbeat, queue space; no deadline filter"],
+         ["Metric updates", "snapshots every 100 ms, smoothing 0.2", "per response, smoothing 0.3, old estimates fade"],
+         ["Theft threshold", "3 × combined measurement uncertainty", "mean + 3 sd per area (as the proposal states)"],
+         ["Scenarios", "includes mixed conditions", "includes similar nodes (as the proposal states)"],
+         ["p95 gain over Least-loaded", "-0.2% to 9.1%", f"{min(het('Least-loaded')):.1f}% to {max(het('Least-loaded')):.1f}% heterogeneous; {sim_ll.reduction_pct:.1f}% similar nodes"]]
+S += [table([[Paragraph(c, CELL2) for c in r] for r in arows], [3.4 * cm, 6.3 * cm, 6.8 * cm]), Paragraph("Table 5. Assignment 2 compared with this project. The Assignment 2 gain range is computed from its Table 6.", CAP), Spacer(1, 6),
+      P("Because the workload, node and network models differ, the two sets of numbers are not directly comparable, and we have not isolated which difference "
+        "causes the gap in gains. <b>Assignment 3</b> adds task migration after dispatch. Migration is not part of the project proposal, so it is out of scope here.")]
+
+S += [Paragraph("7. Limitations and Honest Notes", H1)] + bullets([
     "<b>Data:</b> the Irish CER trial requires a data-use agreement and could not be downloaded. Load profiles are <i>synthetic</i> with CER-like structure (30-minute kWh, daily/weekly cycles, household scale, appliance noise). "
     "<font face='Courier'>data.load_cer_profiles</font> accepts real CER data converted to a NumPy array. Detection numbers therefore describe our noise model (1% meter error, 5% loss-model error), not real grids.",
-    "<b>Simulation, not measurement:</b> all latency numbers come from the simulator with assumed node and link parameters; absolute values and the size of the gains depend on them. The qualitative pattern (gain with heterogeneity, none without) is the robust finding.",
-    "<b>Baseline fairness:</b> baselines share LAA-FNS's eligibility filter and heartbeat-based failure detection. Without them the baselines would look worse, so the reported reductions are conservative with respect to that component.",
-    "<b>Load level:</b> even 'High load' uses only about 12% of the whole fleet's CPU capacity; it is 'high' for the weak nearby nodes, which saturate quickly, not for the fleet. Behaviour near total saturation was not studied.",
-    "<b>Detection:</b> a 30-minute window with a mean + 3 sd threshold is weak below 2% theft and has ≈1.7% false positives; a persistent-alert rule or longer windows would help and were not evaluated.",
+    "<b>Simulation:</b> the latency results come from the simulator with assumed node and link parameters; absolute values and the size of the gains depend on them. The emulation did not reproduce the gain of LAA-FNS.",
+    "<b>Estimator:</b> the proposal mentions moving averages of round-trip time, queue length and processing time. Round-trip and processing time are averaged; queue length is the current number of outstanding requests.",
+    "<b>Deadline:</b> the optional deadline eligibility filter of Assignment 1 is not implemented; deadlines are only used to score results.",
+    "<b>Run length and load:</b> runs are 120 s, and even 'High load' uses only about 12% of the fleet's CPU capacity; it is 'high' for the weak nearby nodes, not for the fleet. Behaviour near total saturation was not studied.",
+    "<b>Baseline fairness:</b> baselines share LAA-FNS's eligibility filter and heartbeat-based failure detection, so the comparison measures the ranking rule only.",
+    f"<b>Detection:</b> a 30-minute window with a mean + 3 sd threshold is weak below 2% theft and has about {fpr0.mean()*100:.1f}% false positives; a persistent-alert rule or longer windows might help and were not evaluated.",
     "<b>Debugging note:</b> an early version of the estimator let one lost packet mark a node as 2 s slow forever; this was a real bug that made LAA-FNS no better than Least-loaded, and fixing it (two-timeout suspicion, probation, ageing of estimates) is part of the delivered design.",
-    "<b>Environment note:</b> on the development machine numpy's hugepage <i>madvise</i> corrupted large arrays; <font face='Courier'>hugepage_fix.py</font> disables it and is imported before numpy."])
+    "<b>Environment note:</b> on the original development machine numpy's hugepage <i>madvise</i> corrupted large arrays; <font face='Courier'>hugepage_fix.py</font> disables it and is imported before numpy."])
 
-S += [Paragraph("7. Conclusion", H1),
-      P("A latency-aware, eligibility-aware node selection rule reduces tail latency of electricity-theft detection requests when fog nodes differ in load or link delay, "
-        "keeps timely completion near 99%, adds under 0.1 ms per decision (10 nodes), and gives no meaningful benefit when nodes are similar. "
-        "The physical energy-balance detector finds thefts of 5% or more without any labeled theft history, and treats larger imbalances only as suspected cases for inspection.")]
+S += [Paragraph("8. Conclusion", H1),
+      P("A latency-aware, eligibility-aware node selection rule reduced tail latency of electricity-theft detection requests in the simulator when fog nodes differed in load or link delay, "
+        f"kept timely completion at about {np.mean(laa_ontime):.0f}%, and cost {o10:.3f} ms per decision with 10 nodes. On identical nodes it was slightly slower than Least-loaded and Random, "
+        "and the small container emulation did not reproduce its advantage. "
+        "The physical energy-balance detector finds thefts of 5% or more without any labeled theft history, and treats imbalances only as suspected cases for inspection.")]
 
-S += [Paragraph("8. How to Reproduce", H1),
-      P("<font face='Courier'>python -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt</font>; "
-        "<font face='Courier'>python src/experiments.py</font> (≈ 4 min, 8 cores) writes <font face='Courier'>results/*.csv</font>; "
-        "<font face='Courier'>python src/figures.py</font>, <font face='Courier'>src/build_report.py</font> and <font face='Courier'>src/build_pptx.py</font> regenerate the figures, this report and the slides.")]
+S += [Paragraph("9. How to Reproduce", H1),
+      P("On Windows (PowerShell), from the repository root: <font face='Courier'>python -m venv .venv</font>, then "
+        "<font face='Courier'>.venv\\Scripts\\python -m pip install -r laafns\\requirements.txt</font>. Run "
+        "<font face='Courier'>.venv\\Scripts\\python laafns\\src\\experiments.py</font> (about 1 minute on our PC) to write <font face='Courier'>laafns\\results\\*.csv</font>, then "
+        "<font face='Courier'>figures.py</font>, <font face='Courier'>codeshots.py</font>, <font face='Courier'>build_report.py</font> and <font face='Courier'>build_pptx.py</font> "
+        "from the same folder. Tests: <font face='Courier'>.venv\\Scripts\\python -m pytest laafns\\tests -q</font>. The emulation runs in Linux/WSL with Docker Compose (see the README).")]
 S += [Paragraph("References", H1)] + [Paragraph(t, CAP) for t in [
     "[1] F. Bonomi, R. Milito, J. Zhu, and S. Addepalli, “Fog computing and its role in the Internet of Things,” Proc. MCC Workshop on Mobile Cloud Computing, 2012, pp. 13–16.",
     "[2] D. Labate, D. Thakur, and G. Fortino, “Towards secure and scalable energy theft detection: A federated learning approach for resource-constrained smart meters,” arXiv:2602.16181, 2026.",
