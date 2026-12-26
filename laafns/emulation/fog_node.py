@@ -13,10 +13,10 @@ busy = threading.Event()
 
 
 def spin(seconds):
-    """Real CPU work (so docker CPU quota and stress-ng contention are felt)."""
-    end = time.perf_counter() + seconds
+    """Burn `seconds` of this thread's CPU time (so docker CPU quota and stress-ng contention are felt)."""
+    end = time.thread_time() + seconds
     x = 0
-    while time.perf_counter() < end:
+    while time.thread_time() < end:
         x += 1
 
 

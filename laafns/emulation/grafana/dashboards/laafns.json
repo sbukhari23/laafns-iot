@@ -30,7 +30,9 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "ms"
+     "unit": "ms",
+     "displayName": "${__field.labels.policy}",
+     "min": 0
     },
     "overrides": []
    }
@@ -57,7 +59,9 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "ms"
+     "unit": "ms",
+     "displayName": "${__field.labels.policy}",
+     "min": 0
     },
     "overrides": []
    }
@@ -81,7 +85,13 @@
      "refId": "A",
      "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"alert\" and r.status==\"suspected\") |> group(columns:[\"policy\"]) |> count()"
     }
-   ]
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "displayName": "${__field.labels.policy}"
+    },
+    "overrides": []
+   }
   },
   {
    "id": 4,
@@ -102,7 +112,13 @@
      "refId": "A",
      "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"inspection\" and r._field==\"count\") |> group(columns:[\"result\"]) |> sum()"
     }
-   ]
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "displayName": "${__field.labels.result}"
+    },
+    "overrides": []
+   }
   },
   {
    "id": 5,
@@ -121,7 +137,7 @@
    "targets": [
     {
      "refId": "A",
-     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"latency\") |> group(columns:[\"policy\",\"node\"]) |> count()"
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"latency\") |> group(columns:[\"policy\",\"node\"]) |> count() |> keep(columns:[\"policy\",\"node\",\"_value\"]) |> group() |> pivot(rowKey:[\"node\"], columnKey:[\"policy\"], valueColumn:\"_value\")"
     }
    ]
   }
