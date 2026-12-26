@@ -1,7 +1,7 @@
 """Run every experiment of the proposal and write CSV/JSON results.
 
     python experiments.py            # full run (~5 min on 8 cores)
-    python experiments.py --quick    # 3 seeds, 40 s runs (smoke test)
+    python experiments.py --quick    # 3 seeds, 40 s runs (smoke test), writes results_quick/
 """
 import hugepage_fix  # noqa: F401  (must precede numpy)
 import argparse, json, os, time
@@ -18,6 +18,7 @@ from scenarios import SCENARIOS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "results")
+QUICK_OUT = os.path.join(HERE, "..", "results_quick")
 SEEDS = list(range(10))
 DURATION = 120.0
 THEFT_MAG = 0.05
@@ -112,13 +113,14 @@ def main():
     ap.add_argument("--quick", action="store_true")
     a = ap.parse_args()
     seeds, dur = (SEEDS[:3], 40.0) if a.quick else (SEEDS, DURATION)
-    os.makedirs(OUT, exist_ok=True)
+    out = QUICK_OUT if a.quick else OUT
+    os.makedirs(out, exist_ok=True)
     t = time.time()
 
     # 1. main scenarios x policies
     jobs = [(sc, p, s, None, dur, THEFT_MAG) for sc in SCENARIOS for p in POLICIES for s in seeds]
     df = pd.DataFrame(pmap(run_once, jobs))
-    df.to_csv(os.path.join(OUT, "runs.csv"), index=False)
+    df.to_csv(os.path.join(out, "runs.csv"), index=False)
     print(f"scenarios done ({time.time()-t:.0f}s)")
 
     # 2. latency reduction of LAA-FNS vs each baseline (paired by seed)
@@ -133,12 +135,12 @@ def main():
                 m, h = ci95(red)
                 rows.append(dict(scenario=sc, baseline=base, metric=metric, reduction_pct=m, ci95=h,
                                  p_value=float(stats.ttest_rel(b[metric], laa[metric]).pvalue)))
-    pd.DataFrame(rows).to_csv(os.path.join(OUT, "reduction.csv"), index=False)
+    pd.DataFrame(rows).to_csv(os.path.join(out, "reduction.csv"), index=False)
 
     # 3. detection sweep
     dj = [(k, m, s, 3.0) for k in ("hidden", "underreport") for m in (0.0, 0.01, 0.02, 0.05, 0.10, 0.20) for s in seeds]
     dj += [("hidden", m, s, kk) for kk in (2.0, 4.0) for m in (0.0, 0.02, 0.05) for s in seeds]
-    pd.DataFrame(pmap(detection_job, dj)).to_csv(os.path.join(OUT, "detection.csv"), index=False)
+    pd.DataFrame(pmap(detection_job, dj)).to_csv(os.path.join(out, "detection.csv"), index=False)
     print(f"detection done ({time.time()-t:.0f}s)")
 
     # 4. weight sensitivity (separate seeds from the main evaluation -> no tuning on test seeds)
@@ -152,11 +154,11 @@ def main():
     sdf = pd.DataFrame(pmap(run_once, sj))
     names = list(W)
     sdf["weights"] = [names[list(W.values()).index(tuple(w))] for w in [j[3] for j in sj]]
-    sdf.to_csv(os.path.join(OUT, "sensitivity.csv"), index=False)
+    sdf.to_csv(os.path.join(out, "sensitivity.csv"), index=False)
     print(f"sensitivity done ({time.time()-t:.0f}s)")
 
     # 5. scheduler overhead scaling
-    pd.DataFrame(overhead_bench()).to_csv(os.path.join(OUT, "overhead_scaling.csv"), index=False)
+    pd.DataFrame(overhead_bench()).to_csv(os.path.join(out, "overhead_scaling.csv"), index=False)
     print(f"all done in {time.time()-t:.0f}s")
 
 
