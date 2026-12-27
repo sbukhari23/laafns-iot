@@ -293,9 +293,7 @@ S += [Paragraph("7. Limitations and Honest Notes", H1)] + bullets([
     "<b>Deadline:</b> the optional deadline eligibility filter of Assignment 1 is not implemented; deadlines are only used to score results.",
     "<b>Run length and load:</b> runs are 120 s, and even 'High load' uses only about 12% of the fleet's CPU capacity; it is 'high' for the weak nearby nodes, not for the fleet. Behaviour near total saturation was not studied.",
     "<b>Baseline fairness:</b> baselines share LAA-FNS's eligibility filter and heartbeat-based failure detection, so the comparison measures the ranking rule only.",
-    f"<b>Detection:</b> a 30-minute window with a mean + 3 sd threshold is weak below 2% theft and has about {fpr0.mean()*100:.1f}% false positives; a persistent-alert rule or longer windows might help and were not evaluated.",
-    "<b>Debugging note:</b> an early version of the estimator let one lost packet mark a node as 2 s slow forever; this was a real bug that made LAA-FNS no better than Least-loaded, and fixing it (two-timeout suspicion, probation, ageing of estimates) is part of the delivered design.",
-    "<b>Environment note:</b> on the original development machine numpy's hugepage <i>madvise</i> corrupted large arrays; <font face='Courier'>hugepage_fix.py</font> disables it and is imported before numpy."])
+    f"<b>Detection:</b> a 30-minute window with a mean + 3 sd threshold is weak below 2% theft and has about {fpr0.mean()*100:.1f}% false positives; a persistent-alert rule or longer windows might help and were not evaluated."])
 
 S += [Paragraph("8. Conclusion", H1),
       P("A latency-aware, eligibility-aware node selection rule reduced tail latency of electricity-theft detection requests in the simulator when fog nodes differed in load or link delay, "
