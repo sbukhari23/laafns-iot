@@ -1,4 +1,4 @@
-"""Run every experiment of the proposal and write CSV/JSON results.
+"""Run every experiment and write CSV/JSON results.
 
     python experiments.py            # full run (~5 min on 8 cores)
     python experiments.py --quick    # 3 seeds, 40 s runs (smoke test), writes results_quick/

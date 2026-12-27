@@ -9,13 +9,13 @@ import time
 from dataclasses import dataclass, field
 
 # Default weights of the LAA-FNS score (latency, workload, comm. cost, resource pressure)
-DEFAULT_WEIGHTS = (0.60, 0.20, 0.10, 0.10)      # Assignment 1, section 5.4
+DEFAULT_WEIGHTS = (0.60, 0.20, 0.10, 0.10)      # latency, workload, communication, resource
 EWMA_ALPHA = 0.3
 HEARTBEAT_TIMEOUT = 3.0       # s without heartbeat -> node considered unreachable
 SUSPECT_TIME = 4.0            # s a node stays ineligible after repeated timeouts
 SUSPECT_AFTER = 2             # consecutive timeouts before a node is suspected
 STALE_TAU = 15.0              # s; old measurements fade back to the static prior
-# no eligible node (Assignment 1, Algorithm 1 step 4): wait and reselect, never drop silently
+# no eligible node: wait and reselect, never drop silently
 RETRY_S, MAX_RETRY = 0.1, 3
 
 

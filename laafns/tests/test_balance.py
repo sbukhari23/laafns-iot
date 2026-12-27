@@ -1,4 +1,4 @@
-"""Energy balance, Assignment 1 section 2.2: 100 - 84 - 4 = 12 kWh."""
+"""Energy balance: 100 - 84 - 4 = 12 kWh."""
 import numpy as np
 import pytest
 

@@ -84,22 +84,19 @@ def connector(s, x1, y1, x2, y2, color=SLATE, width=1.75, arrow=True, dash=False
     return c
 
 
-def new_slide(title=None, kicker=None, dark=False):
+def new_slide(title=None, dark=False):
     s = prs.slides.add_slide(prs.slide_layouts[5])          # "Title Only": titles show in outline view
     bg = s.background.fill; bg.solid(); bg.fore_color.rgb = INK if dark else PAPER
     ph = s.shapes.title
     if title is None:
         ph._element.getparent().remove(ph._element)
     else:
-        ph.left, ph.top, ph.width, ph.height = Inches(0.7), Inches(0.68), Inches(12), Inches(0.7)
+        ph.left, ph.top, ph.width, ph.height = Inches(0.7), Inches(0.55), Inches(12), Inches(0.7)
         tf = ph.text_frame; tf.text = title; tf.word_wrap = True; tf.vertical_anchor = MSO_ANCHOR.TOP
         tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
         p = tf.paragraphs[0]; p.alignment = PP_ALIGN.LEFT
         f = p.runs[0].font; f.size = Pt(30); f.name = HEAD; f.color.rgb = WHITE if dark else INK
     n = len(prs.slides)
-    if kicker:
-        box(s, 0.7, 0.34, 0.16, 0.22, AMBER, shape=MSO_SHAPE.LIGHTNING_BOLT)
-        text(s, 0.95, 0.32, 8, 0.3, kicker.upper(), 12, AMBER if dark else SLATE, True)
     if n > 1:
         text(s, 0.7, 7.05, 8, 0.25, "LAA-FNS  |  CS-335 IoT  |  Team The NextStep", 10, MUTED)
         text(s, 11.9, 7.05, 0.75, 0.25, str(n), 10, MUTED, align=PP_ALIGN.RIGHT)
@@ -231,10 +228,9 @@ overhead = lambda n, p: ov[(ov.nodes == n) & (ov.policy == p)].overhead_ms.iloc[
 
 # ================================================================ 1. title
 s = new_slide(dark=True)
-text(s, 0.8, 0.75, 6, 0.3, "CS-335 INTERNET OF THINGS  |  BESE-14-A", 13, AMBER, True)
-text(s, 0.8, 1.35, 6.9, 2.4, "Catching Electricity Theft at the Fog Edge", 46, WHITE, font=HEAD)
+text(s, 0.8, 1.35, 6.9, 2.4, "Latency-Aware Fog Framework for IoT-Based Electricity Theft Detection", 34, WHITE, font=HEAD)
 text(s, 0.8, 3.85, 6.6, 0.9, "LAA-FNS: Latency-Aware Adaptive Fog Node Selection for IoT-based theft detection", 18, ICE)
-text(s, 0.8, 5.05, 6, 0.3, "Team The NextStep  |  Instructor: Dr. Fatima Abdullah", 13, MUTED)
+text(s, 0.8, 5.05, 7, 0.3, "Team The NextStep  |  CS-335 IoT, BESE-14-A  |  Instructor: Dr. Fatima Abdullah", 13, MUTED)
 for i, (name, cms) in enumerate([("Huzaifa Hanif", "455664"), ("Muhammad Suleman Faisal", "470297"),
                                  ("Syed Muneeb Ur Rehman Bukhari", "465315"), ("Abdullah Yaseen Khan", "478207")]):
     text(s, 0.8, 5.48 + i * 0.34, 3.6, 0.3, name, 14, WHITE)
@@ -256,7 +252,7 @@ server(s, 9.95, 5.55, 1.0, AMBER, INK)
 text(s, 8.0, 6.25, 4.55, 0.3, "Fog node checks the energy balance", 12, ICE, align=PP_ALIGN.CENTER)
 
 # ================================================================ 2. the problem
-s = new_slide("Where does the missing energy go?", "The problem")
+s = new_slide("Problem Statement")
 card(s, 0.7, 1.65, 11.95, 4.4)
 transformer(s, 1.45, 2.85, 1.5)
 text(s, 1.0, 4.1, 2.5, 0.9, ["Energy supplied", "measured at the transformer"], 14, INK, align=PP_ALIGN.CENTER)
@@ -277,7 +273,7 @@ text(s, 1.0, 5.35, 11.3, 0.4, "A gap above the normal level triggers an inspecti
 takeaway(s, "No labelled theft history is needed: the check compares physical measurements.")
 
 # ================================================================ 3. why latency
-s = new_slide("An alert is only useful if it arrives in time", "Motivation")
+s = new_slide("Motivation")
 steps = [("Readings", "A window of meter data is ready"), ("Network", "Transmission, delay, jitter and loss"),
          ("Queue", "Waiting behind other requests"), ("Processing", "Depends on node speed and load"),
          ("Alert", "Result must beat its deadline")]
@@ -292,10 +288,10 @@ for i, (h, d) in enumerate(steps):
         connector(s, x + 2.14, 3.3, x + 2.38, 3.3, AMBER, 2.5)
 box(s, 3.12, 4.65, 6.95, 0.28, AMBER, shape=MSO_SHAPE.LEFT_RIGHT_ARROW)
 text(s, 3.12, 5.0, 6.95, 0.4, "These three change from node to node and from moment to moment", 14, SLATE, align=PP_ALIGN.CENTER)
-takeaway(s, "So the choice of fog node is a design variable, not an afterthought.")
+takeaway(s, "The choice of fog node therefore affects how quickly an alert is raised.")
 
 # ================================================================ 4. objectives
-s = new_slide("What we set out to do", "Objectives")
+s = new_slide("Objectives")
 goals = [("Detect", "Energy-balance check per distribution area with a threshold learned from theft-free days"),
          ("Schedule", "LAA-FNS: filter the eligible fog nodes, then rank them by latency, load, cost and pressure"),
          ("Evaluate", "Compare with Random, Nearest and Least-loaded in six scenarios, and check in Docker")]
@@ -314,7 +310,7 @@ for i, (h, d) in enumerate(goals):
 takeaway(s, "Software only: SimPy simulation plus a Docker emulation. No physical hardware.")
 
 # ================================================================ 5. architecture
-s = new_slide("System architecture", "Design")
+s = new_slide("System Architecture")
 card(s, 0.7, 1.6, 2.7, 4.45)
 text(s, 0.7, 1.75, 2.7, 0.3, "10 distribution areas", 14, INK, True, PP_ALIGN.CENTER)
 transformer(s, 1.65, 2.2, 0.8)
@@ -343,7 +339,7 @@ text(s, 9.1, 4.5, 1.1, 0.5, "RTT, time, heartbeat", 10, SLATE, align=PP_ALIGN.CE
 takeaway(s, "A node runs the detection and flags a suspected imbalance when E_unaccounted exceeds the area threshold.")
 
 # ================================================================ 6. detection method
-s = new_slide("Detection by energy balance", "Method")
+s = new_slide("Detection Method")
 terms = [("E_unaccounted", "energy nobody is billed for", CORAL_SOFT, CORAL), ("E_transformer", "supplied to the area", WHITE, LINE),
          ("Σ E_meter", "reported by households", WHITE, LINE), ("E_loss", "estimated technical loss", WHITE, LINE)]
 for i, (h, d, fc, lc) in enumerate(terms):
@@ -371,7 +367,7 @@ start = area.theft.start - 96
 idx = np.arange(start, start + 7 * 48, 3)
 u = area.unaccounted[idx]
 theta = float(detector.theta[area.area_id])
-s = new_slide("The gap jumps when theft starts", "One simulated area, 5% hidden load")
+s = new_slide("Energy Balance Example")
 card(s, 0.7, 1.6, 11.95, 4.5)
 cats = [f"Day {int(i / 48 - t0 / 48) + 1}" for i in idx]
 c = chart(s, 0.85, 1.7, 11.65, 4.3, cats, [("Unaccounted energy (kWh per 30 min)", u), ("Threshold θ", [theta] * len(idx))],
@@ -382,10 +378,10 @@ for tag, val in (("c:tickLblSkip", "16"), ("c:tickMarkSkip", "16")):
     if el is None:
         el = ax.makeelement(qn(tag), {}); ax.find(qn("c:noMultiLvlLbl")).addprevious(el)
     el.set("val", val)
-takeaway(s, "Before the theft the gap stays near zero; afterwards it stays above the threshold.")
+takeaway(s, "One simulated area with 5% hidden load: the gap stays above the threshold once theft starts.")
 
 # ================================================================ 8. LAA-FNS
-s = new_slide("LAA-FNS: how a node is chosen", "Scheduling heuristic")
+s = new_slide("Node Selection Algorithm")
 badge(s, 0.7, 1.65, "1")
 text(s, 1.35, 1.72, 11, 0.4, "Filter: drop nodes that cannot serve the request", 18, INK, font=HEAD)
 for i, (h, d) in enumerate([("Capacity", "queue space left"), ("Connectivity", "heartbeat alive"),
@@ -405,10 +401,10 @@ for name, wgt, fc, tc in [("Latency", 0.60, AMBER, INK), ("Workload", 0.20, rgb(
     x += w
 badge(s, 0.7, 5.5, "3")
 text(s, 1.35, 5.57, 11, 0.4, "Dispatch, measure, repeat for every request", 18, INK, font=HEAD)
-takeaway(s, "Weights come from our Assignment 1 design and were not tuned. No eligible node: retry after 100 ms, up to 3 times.")
+takeaway(s, "Weights are fixed defaults and were not tuned. No eligible node: retry after 100 ms, up to 3 times.")
 
 # ================================================================ 9. feedback loop
-s = new_slide("The scheduler learns from what nodes actually do", "Adaptivity")
+s = new_slide("Feedback Mechanism")
 loop = [(5.2, 1.6, "Choose", "lowest score among eligible nodes"), (8.9, 3.3, "Dispatch", "send the window to that node"),
         (5.2, 5.0, "Measure", "round-trip and processing time"), (1.5, 3.3, "Update", "moving averages per node")]
 for i, (x, y, h, d) in enumerate(loop):
@@ -426,7 +422,7 @@ text(s, 0.7, 1.65, 3.2, 1.2, "A node is suspected only after 2 timeouts, not aft
 takeaway(s, "Slow links and busy nodes show up in the measurements, so the ranking follows current conditions.")
 
 # ================================================================ 10. baselines
-s = new_slide("What LAA-FNS is compared against", "Baselines")
+s = new_slide("Baseline Policies")
 rows = [["Policy", "How it picks a node", "Link delay", "Node load", "Feedback"],
         ["Random", "Any eligible node", "no", "no", "no"],
         ["Nearest", "Lowest propagation delay", "yes", "no", "no"],
@@ -437,7 +433,7 @@ table(s, 0.7, 1.8, 11.95, 3.6, rows, [2.4, 3.7, 1.9, 1.5, 2.45], 16,
 takeaway(s, "All four use the same eligibility filter, so the comparison isolates the ranking rule.")
 
 # ================================================================ 11. setup
-s = new_slide("Experimental setup", "Evaluation")
+s = new_slide("Experimental Setup")
 for i, (n, d) in enumerate([("10 × 100", "areas × households, 30-min readings"), ("14 + 14", "calibration and test days, synthetic CER-style"),
                             ("10", "fog nodes with different cores, speed, delay, loss"), ("10", "runs per scenario and policy, 95% CI")]):
     x = 0.7 + i * 3.02
@@ -455,13 +451,13 @@ takeaway(s, "Weight sensitivity uses separate seeds; comparisons between policie
 
 # ================================================================ 12. p95 latency
 p95 = runs.groupby(["scenario", "policy"]).p95_ms.mean()
-s = new_slide("Tail latency by scenario", "Result: 95th-percentile latency (ms)")
+s = new_slide("95th-Percentile Latency (ms)")
 card(s, 0.7, 1.6, 11.95, 4.5)
 chart(s, 0.85, 1.7, 11.65, 4.3, SCEN, [(p, [p95[(sc, p)] for sc in SCEN]) for p in POL], [PCOL[p] for p in POL])
 takeaway(s, "LAA-FNS has the lowest p95 in 5 of 6 scenarios. On identical nodes it is not the fastest.")
 
 # ================================================================ 13. reduction table
-s = new_slide("How much p95 latency LAA-FNS saves", "Result: reduction against each baseline")
+s = new_slide("Latency Reduction (p95)")
 bases = ["Random", "Nearest", "Least-loaded"]
 rows = [["Scenario"] + [f"vs {b}" for b in bases]]
 fills = {}
@@ -476,7 +472,7 @@ table(s, 0.7, 1.7, 11.95, 4.3, rows, [3.55, 2.8, 2.8, 2.8], 17, fills=fills)
 takeaway(s, "Positive means LAA-FNS is faster. Red cells are where it lost: the identical-node control.")
 
 # ================================================================ 14. deadlines
-s = new_slide("Answers that arrive before the deadline", "Result: timely completion (%)")
+s = new_slide("Timely Completion (%)")
 card(s, 0.7, 1.6, 8.7, 4.5)
 chart(s, 0.8, 1.7, 8.5, 4.3, SCEN, [(p, [ontime[(sc, p)] for sc in SCEN]) for p in POL], [PCOL[p] for p in POL],
       vmin=0, vmax=100, size=11)
@@ -489,7 +485,7 @@ takeaway(s, "Lost and unfinished requests count as failures.")
 
 # ================================================================ 15. detection result
 mags = [0.01, 0.02, 0.05, 0.10, 0.20]
-s = new_slide("Detection is reliable from 5% theft upward", "Result: recall")
+s = new_slide("Detection Recall")
 card(s, 0.7, 1.6, 8.7, 4.5)
 chart(s, 0.8, 1.7, 8.5, 4.3, [f"{m * 100:.0f}% stolen" for m in mags],
       [("Hidden load", [recall[("hidden", m)] for m in mags]), ("Meter under-reporting", [recall[("underreport", m)] for m in mags])],
@@ -505,7 +501,7 @@ takeaway(s, "Single 30-minute window on synthetic data, so these figures describ
 # ================================================================ 16. sensitivity
 names = ["default (0.6,.2,.1,.1)", "latency only", "equal", "no latency term", "cost heavy", "load heavy"]
 shown = ["default", "latency only", "equal", "no latency", "cost heavy", "load heavy"]
-s = new_slide("Do the weights matter?", "Sensitivity: p95 latency (ms)")
+s = new_slide("Weight Sensitivity (p95, ms)")
 for i, sc in enumerate(["High load", "Congested links"]):
     m = sens[sens.scenario == sc].groupby("weights").p95_ms.mean()
     x = 0.7 + i * 6.07
@@ -517,7 +513,7 @@ for i, sc in enumerate(["High load", "Congested links"]):
 takeaway(s, "Ignoring latency hurts under congestion. Our default is reasonable but not the best setting.")
 
 # ================================================================ 17. overhead
-s = new_slide("What the smarter choice costs", "Scheduler overhead")
+s = new_slide("Scheduler Overhead")
 card(s, 0.7, 1.6, 8.7, 4.5)
 nodes = sorted(ov.nodes.unique())
 chart(s, 0.8, 1.7, 8.5, 4.3, [f"{n} nodes" for n in nodes], [(p, [overhead(n, p) for n in nodes]) for p in POL],
@@ -531,7 +527,7 @@ for i, n in enumerate([10, 1000]):
 takeaway(s, "LAA-FNS costs the most per decision, but this is tiny next to request latency of about 100 ms.")
 
 # ================================================================ 18. emulation stack
-s = new_slide("Checking the logic on a live stack", "Docker emulation")
+s = new_slide("Emulation Setup")
 card(s, 0.7, 2.75, 2.5, 1.7, INK, None)
 text(s, 0.7, 3.1, 2.5, 0.4, "Scheduler", 19, WHITE, align=PP_ALIGN.CENTER, font=HEAD)
 text(s, 0.8, 3.65, 2.3, 0.6, "same selection code as the simulator", 12, ICE, align=PP_ALIGN.CENTER)
@@ -558,22 +554,22 @@ connector(s, 11.55, 1.45, 11.55, 1.97)
 takeaway(s, "tc-netem shapes each node's link and stress-ng adds background load. One 40 s run per policy.")
 
 # ================================================================ 19. emulation result
-s = new_slide("The emulation agrees only partly", "Emulation result")
+s = new_slide("Emulation Results")
 s.shapes.add_picture(f"{F}/grafana_dashboard.png", Inches(0.7), Inches(1.6), height=Inches(4.5))
 rows = [["Mean (ms)", "Simulated", "Emulated"]] + [[p, f"{emu.loc[p].sim_mean_ms:.0f}", f"{emu.loc[p].emu_mean_ms:.0f}"] for p in POL]
 table(s, 8.55, 1.6, 4.1, 2.3, rows, [1.9, 1.1, 1.1], 13)
 text(s, 8.55, 4.2, 4.1, 1.9, ["Node choices match the simulator for Random and Nearest.",
                               "They do not match for LAA-FNS or Least-loaded. Likely cause (untested): heartbeats report only busy or idle."], 14, SLATE, gap=10)
-takeaway(s, "We report this as it is: the emulation did not clearly reproduce the simulated gains.")
+takeaway(s, "The emulation did not clearly reproduce the simulated gains.")
 
 # ================================================================ 20. limitations
-s = new_slide("Honest limitations", "What this work does not show")
+s = new_slide("Limitations")
 lim = [("Synthetic data", "The CER trial needs a data-use agreement, so load profiles are CER-style"),
        ("Simulated gains", "Node and link parameters are assumed; the emulation did not clearly reproduce them"),
        ("Scheduler simplifications", "Queue length is not averaged and there is no deadline filter"),
        ("Limited load", "High load uses about 12% of fleet capacity; runs last 120 s"),
        ("Small thefts", "A single-window check is weak below 2% of area energy"),
-       ("Out of scope", "Task migration from Assignment 3 is not in the proposal")]
+       ("No task migration", "A request stays on its chosen node after dispatch")]
 for i, (h, d) in enumerate(lim):
     x, y = 0.7 + (i % 2) * 6.07, 1.65 + (i // 2) * 1.5
     card(s, x, y, 5.88, 1.35)
@@ -583,7 +579,7 @@ for i, (h, d) in enumerate(lim):
 takeaway(s, "Next steps would be real meter data, saturation tests and a longer emulation.")
 
 # ================================================================ 21. conclusion
-s = new_slide("What we learned", "Conclusion", dark=True)
+s = new_slide("Conclusion", dark=True)
 ll = [red_row(sc, "Least-loaded").reduction_pct for sc in HET]
 for i, (v, h, d) in enumerate([
         (f"{min(ll):.0f}–{max(ll):.0f}%", "lower p95 latency", "than Least-loaded when nodes or links differ"),

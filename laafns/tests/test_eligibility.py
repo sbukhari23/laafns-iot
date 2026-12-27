@@ -1,4 +1,4 @@
-"""The four eligibility rules of the proposal: data access, authorization, connectivity, capacity."""
+"""The four eligibility rules: data access, authorization, connectivity, capacity."""
 import pytest
 
 from fognet import Request

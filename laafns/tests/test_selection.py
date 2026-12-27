@@ -1,4 +1,4 @@
-"""Assignment 1, Table 4: totals A=90, B=55, C=60 ms; LAA-FNS must pick B."""
+"""Worked example: totals A=90, B=55, C=60 ms; LAA-FNS must pick B."""
 import pytest
 
 from fognet import Request
@@ -20,7 +20,7 @@ def test_table4_example_picks_fog_b():
     assert list(TABLE4)[chosen.node_id] == "B"
 
 
-def test_default_weights_are_those_of_assignment_1():
+def test_default_weights():
     assert DEFAULT_WEIGHTS == (0.60, 0.20, 0.10, 0.10)
 
 
