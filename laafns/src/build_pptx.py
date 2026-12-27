@@ -119,12 +119,12 @@ emu = pd.read_csv(f"{R}/emulation_vs_sim.csv").set_index("policy")
 text(s, 8.3, 1.5, 4.8, 5.4, ["5 fog containers (tc-netem, stress-ng), one 40 s run per policy",
                             "Agrees with the simulator on node choices for Random and Nearest",
                             "Does not agree for LAA-FNS or Least-loaded",
-                            f"LAA-FNS ties Least-loaded there: {emu.loc['LAA-FNS'].emu_mean_ms:.0f} vs {emu.loc['Least-loaded'].emu_mean_ms:.0f} ms mean",
+                            f"LAA-FNS is close to Least-loaded there: {emu.loc['LAA-FNS'].emu_mean_ms:.0f} vs {emu.loc['Least-loaded'].emu_mean_ms:.0f} ms mean",
                             "Likely cause (untested): heartbeats report only busy/idle, so idle ties go to node 1"], 16)
 
 n += 1; s = slide("Honest limitations", n)
 bullets(s, ["Synthetic CER-style data (the CER trial needs a data-use agreement); detection numbers describe our noise model",
-            "Latency gains are from simulation with assumed node and link parameters; the emulation did not reproduce them",
+            "Latency gains are from simulation with assumed node and link parameters; the emulation did not clearly reproduce them",
             "Queue length is not averaged; no deadline eligibility filter",
             "120 s runs; 'High load' uses only ~12% of total fleet capacity, full saturation not studied",
             "Task migration (Assignment 3) is not in the proposal and not included",

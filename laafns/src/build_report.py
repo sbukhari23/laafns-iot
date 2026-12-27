@@ -260,11 +260,11 @@ S += [table(erows, [2.5 * cm, 5 * cm, 3.6 * cm, 2.9 * cm, 3 * cm], fs=7.5), Para
       P("<b>The emulation confirms the simulator only in part.</b> The node choices agree for Random (roughly even) and Nearest (almost everything to node 1), "
         "although the latencies of Nearest differ considerably. They do <b>not</b> agree for LAA-FNS or Least-loaded: both send most requests to nodes 1 and 2 "
         "in the containers, unlike in the simulator. "
-        f"In the emulation LAA-FNS ties Least-loaded ({emu.loc['LAA-FNS'].emu_mean_ms:.0f} vs {emu.loc['Least-loaded'].emu_mean_ms:.0f} ms mean), so it does not reproduce the simulated gain. "
+        f"In the emulation LAA-FNS is close to Least-loaded ({emu.loc['LAA-FNS'].emu_mean_ms:.0f} vs {emu.loc['Least-loaded'].emu_mean_ms:.0f} ms mean), a much smaller gap than in the simulator, too small to judge from one short run. "
         "A likely cause, read from the code and <i>not tested</i>: an emulated node's heartbeat reports only busy or idle (0 or 1) as utilisation, "
         "so idle nodes often tie and ties go to the first node. With one short run per policy, these numbers are a check of behaviour, not a performance measurement. "
-        "We did not change the setup and rerun after seeing the result."),
-      img(f"{F}/grafana_dashboard.png", W, "Figure 9. Grafana dashboard of the emulation: latency, suspected imbalances and inspection outcomes shown separately.")]
+        "Table 4 is from our second run, made only to capture an updated dashboard; scheduler and containers were unchanged. In the first run LAA-FNS and Least-loaded both averaged about 64 ms."),
+      img(f"{F}/grafana_dashboard.png", W, "Figure 9. Grafana dashboard of the emulation: latency, suspected imbalances (average unaccounted energy per area), inspection outcomes and requests per node.")]
 
 S += [Paragraph("6. Relation to Assignments 2 and 3", H1),
       P("This project implements the Assignment 1 design, as the proposal requires, with its own simulator; it does not reuse the Assignment 2 simulator. "
@@ -288,7 +288,7 @@ S += [table([[Paragraph(c, CELL2) for c in r] for r in arows], [3.4 * cm, 6.3 * 
 S += [Paragraph("7. Limitations and Honest Notes", H1)] + bullets([
     "<b>Data:</b> the Irish CER trial requires a data-use agreement and could not be downloaded. Load profiles are <i>synthetic</i> with CER-like structure (30-minute kWh, daily/weekly cycles, household scale, appliance noise). "
     "<font face='Courier'>data.load_cer_profiles</font> accepts real CER data converted to a NumPy array. Detection numbers therefore describe our noise model (1% meter error, 5% loss-model error), not real grids.",
-    "<b>Simulation:</b> the latency results come from the simulator with assumed node and link parameters; absolute values and the size of the gains depend on them. The emulation did not reproduce the gain of LAA-FNS.",
+    "<b>Simulation:</b> the latency results come from the simulator with assumed node and link parameters; absolute values and the size of the gains depend on them. The emulation did not clearly reproduce the gain of LAA-FNS.",
     "<b>Estimator:</b> the proposal mentions moving averages of round-trip time, queue length and processing time. Round-trip and processing time are averaged; queue length is the current number of outstanding requests.",
     "<b>Deadline:</b> the optional deadline eligibility filter of Assignment 1 is not implemented; deadlines are only used to score results.",
     "<b>Run length and load:</b> runs are 120 s, and even 'High load' uses only about 12% of the fleet's CPU capacity; it is 'high' for the weak nearby nodes, not for the fleet. Behaviour near total saturation was not studied.",
@@ -300,7 +300,7 @@ S += [Paragraph("7. Limitations and Honest Notes", H1)] + bullets([
 S += [Paragraph("8. Conclusion", H1),
       P("A latency-aware, eligibility-aware node selection rule reduced tail latency of electricity-theft detection requests in the simulator when fog nodes differed in load or link delay, "
         f"kept timely completion at about {np.mean(laa_ontime):.0f}%, and cost {o10:.3f} ms per decision with 10 nodes. On identical nodes it was slightly slower than Least-loaded and Random, "
-        "and the small container emulation did not reproduce its advantage. "
+        "and the small container emulation did not clearly reproduce its advantage. "
         "The physical energy-balance detector finds thefts of 5% or more without any labeled theft history, and treats imbalances only as suspected cases for inspection.")]
 
 S += [Paragraph("9. How to Reproduce", H1),

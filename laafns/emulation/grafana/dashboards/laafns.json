@@ -68,8 +68,8 @@
   },
   {
    "id": 3,
-   "title": "Suspected imbalances (alerts raised)",
-   "type": "stat",
+   "title": "Suspected imbalances: average unaccounted energy per area",
+   "type": "bargauge",
    "gridPos": {
     "x": 0,
     "y": 8,
@@ -83,12 +83,14 @@
    "targets": [
     {
      "refId": "A",
-     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"alert\" and r.status==\"suspected\") |> group(columns:[\"policy\"]) |> count()"
+     "query": "from(bucket:\"fog\") |> range(start: -6h) |> filter(fn:(r)=>r._measurement==\"alert\" and r.status==\"suspected\" and r._field==\"unacc\") |> group(columns:[\"area\"]) |> mean()"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "displayName": "${__field.labels.policy}"
+     "displayName": "Area ${__field.labels.area}",
+     "decimals": 2,
+     "min": 0
     },
     "overrides": []
    }
