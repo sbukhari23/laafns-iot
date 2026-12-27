@@ -55,7 +55,7 @@ bg = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_he
 text(s, 0.9, 1.8, 11.5, 2.2, "Latency-Aware Fog Framework for IoT-Based Electricity Theft Detection", 40, RGBColor(255, 255, 255), True)
 text(s, 0.9, 4.2, 11.5, 0.6, "LAA-FNS: Latency-Aware Adaptive Fog Node Selection", 24, RGBColor(0xff, 0xb4, 0x9c))
 text(s, 0.9, 5.2, 11.5, 1.4, ["Internet of Things (CS-335) | BESE-14-A | Dr. Fatima Abdullah",
-                              "Team The NextStep: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb Ur Rehman Bukhari (465315)"], 16, RGBColor(0xdd, 0xe3, 0xea))
+                              "Team The NextStep: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb Ur Rehman Bukhari (465315), Abdullah Yaseen Khan (478207)"], 16, RGBColor(0xdd, 0xe3, 0xea))
 
 n += 1; s = slide("Why latency matters for theft detection", n)
 bullets(s, ["A theft alert is useful only if it arrives quickly; a discrepancy is a <b>suspected imbalance</b> to inspect, not proof of theft".replace("<b>", "").replace("</b>", ""),

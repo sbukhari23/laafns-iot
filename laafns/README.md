@@ -2,6 +2,8 @@
 
 Team The NextStep – CS-335 Internet of Things (BESE-14-A).
 
+Members: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb Ur Rehman Bukhari (465315), Abdullah Yaseen Khan (478207).
+
 ## Layout
 - `src/data.py` – CER-style synthetic load profiles, areas, transformer meter, theft injection
   (use `load_cer_profiles` for real CER data converted to a NumPy array).

@@ -86,7 +86,7 @@ def pm(g, metric, scale=1.0, nd=1):
 S = []
 S += [Spacer(1, 20), Paragraph("Latency-Aware Fog Framework for IoT-Based Electricity Theft Detection", TIT),
       Paragraph("Final Project Report | Internet of Things (CS-335) | BESE-14-A | Instructor: Dr. Fatima Abdullah", SUB),
-      Paragraph("Team The NextStep: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb Ur Rehman Bukhari (465315)", SUB),
+      Paragraph("Team The NextStep: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb Ur Rehman Bukhari (465315), Abdullah Yaseen Khan (478207)", SUB),
       Spacer(1, 10)]
 
 S += [Paragraph("Abstract", H1),
