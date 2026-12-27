@@ -11,8 +11,7 @@ Members: Huzaifa Hanif (455664), Muhammad Suleman Faisal (470297), Syed Muneeb U
 - `src/fognet.py` – SimPy network + fog-node model.  `src/scenarios.py` – fleets and 6 scenarios.
 - `src/scheduler.py` – LAA-FNS and the Random / Nearest / Least-loaded baselines.
 - `src/experiments.py` – all experiments (10 runs, 95% CI) → `results/*.csv`.
-- `src/figures.py`, `src/codeshots.py`, `src/build_report.py` – figures, code screenshots, report.
-- The slides (`IoT_Project_Presentation_LAA-FNS.pptx` at the repository root) are edited in PowerPoint; no script builds them.
+- `src/figures.py`, `src/codeshots.py`, `src/build_report.py`, `src/build_pptx.py` – figures, code screenshots, report, slides.
 - `emulation/` – Docker Compose emulation (Mosquitto, 5 fog containers with tc-netem + stress-ng, scheduler, InfluxDB, Grafana).
   Run once per policy; it agrees with the simulator for Random and Nearest, not for LAA-FNS or Least-loaded
   (`results/emulation_vs_sim.csv`, dashboard in `figures/grafana_dashboard.png`).
@@ -29,6 +28,7 @@ Run from the repository root (the folder above `laafns/`); the virtual environme
     .venv\Scripts\python laafns\src\figures.py
     .venv\Scripts\python laafns\src\codeshots.py
     .venv\Scripts\python laafns\src\build_report.py
+    .venv\Scripts\python laafns\src\build_pptx.py
 
 ## Emulation (Linux or WSL with Docker Compose)
 Needs a Python environment with `requirements.txt` installed; point `PY` at it:

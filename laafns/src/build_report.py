@@ -305,7 +305,7 @@ S += [Paragraph("9. How to Reproduce", H1),
       P("On Windows (PowerShell), from the repository root: <font face='Courier'>python -m venv .venv</font>, then "
         "<font face='Courier'>.venv\\Scripts\\python -m pip install -r laafns\\requirements.txt</font>. Run "
         "<font face='Courier'>.venv\\Scripts\\python laafns\\src\\experiments.py</font> (about 1 minute on our PC) to write <font face='Courier'>laafns\\results\\*.csv</font>, then "
-        "<font face='Courier'>figures.py</font>, <font face='Courier'>codeshots.py</font> and <font face='Courier'>build_report.py</font> "
+        "<font face='Courier'>figures.py</font>, <font face='Courier'>codeshots.py</font>, <font face='Courier'>build_report.py</font> and <font face='Courier'>build_pptx.py</font> "
         "from the same folder. Tests: <font face='Courier'>.venv\\Scripts\\python -m pytest laafns\\tests -q</font>. The emulation runs in Linux/WSL with Docker Compose (see the README).")]
 S += [Paragraph("References", H1)] + [Paragraph(t, CAP) for t in [
     "[1] F. Bonomi, R. Milito, J. Zhu, and S. Addepalli, “Fog computing and its role in the Internet of Things,” Proc. MCC Workshop on Mobile Cloud Computing, 2012, pp. 13–16.",
